@@ -11,7 +11,6 @@
 #     run --rm train btd-inception --epochs 30 --fine-tune-epochs 20
 
 ARG CUDA_VERSION=12.8.1
-ARG PYTHON_VERSION=3.12
 FROM nvidia/cuda:${CUDA_VERSION}-cudnn-runtime-ubuntu24.04 AS train
 
 ENV DEBIAN_FRONTEND=noninteractive \
