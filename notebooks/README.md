@@ -61,7 +61,7 @@ replace the tracking URI with a `file:` URI if you want registration.
 - Inception experiment: `inception-brain-tumor`
   - one run for the frozen backbone + head (`inception-frozen`),
   - one run for fine-tuning (`inception-fine_tune`),
-  - best run selected by test accuracy and registered as
+  - best run selected by validation accuracy and registered as
     `inception-brain-tumor` with alias `best`.
 - YOLO experiment: `yolo-brain-tumor`
   - one training run (`yolo-train`),

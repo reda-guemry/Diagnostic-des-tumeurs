@@ -185,8 +185,13 @@ register_best() ──► model alias `best`
 ```
 
 The YOLO archive `Train` folder becomes `train`. The archive `Val` folder is
-split 50/50, stratified by class, into `valid` and `test`. The classification
-test split is stratified and never used during training.
+split 50/50, stratified by class, into `valid` and `test`. Before splitting,
+both pipelines hash every image and keep exactly one copy per SHA-256; identical
+images can therefore never cross splits. Classification groups whose copies
+carry different labels are dropped as ambiguous.
+
+The classification test split is stratified, is only used for the final report,
+and is never used to select a checkpoint. Model selection uses `val_accuracy`.
 
 ---
 
@@ -284,7 +289,7 @@ metrics and registered-model record as a JSON-safe dictionary.
 
 | Function | Responsibility |
 | --- | --- |
-| `build_splits(paths, seed=42, image_size=(224, 224))` | Discover class folders, validate images, create stratified train/val/test splits, write `splits.json` and `image_metadata.csv`, and draw overview figures. |
+| `build_splits(paths, seed=42, image_size=(224, 224))` | Discover class folders, validate and deduplicate images by SHA-256, create stratified train/val/test splits, write `splits.json`, `image_metadata.csv` and `duplicates_report.json`, and draw overview figures. |
 | `class_balance(metadata, classes)` | Return the number of images per class. |
 | `ClassificationData` | Immutable container for classes, label maps, metadata, splits and figure paths. |
 
@@ -339,8 +344,8 @@ per-class precision/recall/F1/support rows.
 | Function | Responsibility |
 | --- | --- |
 | `log_stage(result, config, data, datasets, paths, experiment)` | Log params, epoch history, test metrics, per-class metrics, figures, manifests and the TensorFlow model to MLflow. Returns the run id. |
-| `save_comparison(experiment, paths, metric="test_accuracy")` | Export the MLflow run comparison to `comparison.csv` / `comparison.json`. |
-| `register_best(experiment, paths, metric="test_accuracy")` | Register the best run and set the `best` alias. |
+| `save_comparison(experiment, paths, metric="val_accuracy")` | Export the MLflow run comparison to `comparison.csv` / `comparison.json`. |
+| `register_best(experiment, paths, metric="val_accuracy")` | Register the best run and set the `best` alias. Selection never reads the test split. |
 
 ---
 
@@ -431,7 +436,8 @@ are loaded once and cached with `lru_cache`.
 | Endpoint | Input | Output |
 | --- | --- | --- |
 | `GET /` | — | Service name and docs link |
-| `GET /health` | — | `status` (`ok`/`degraded`) and the detected model filenames |
+| `GET /health` | — | Liveness: always `{"status": "ok"}` |
+| `GET /ready` | — | Readiness: 200 when both model files exist, 503 with `status: degraded` otherwise |
 | `POST /classify` | multipart `file` | Predicted class, confidence and all class scores |
 | `POST /detect` | multipart `file`, form `conf`, `iou`, `imgsz` | Image size, box count and detections with `xyxy`, class id/name and confidence |
 
@@ -513,7 +519,7 @@ Key task functions:
 | `project_root()` | Resolve `BTD_PROJECT_ROOT` and verify it is a project root. |
 | `prepare_classification_data()` | Rebuild splits and the balanced manifest. |
 | `prepare_detection_data()` | Rebuild the YOLO manifest and `data/yolo/`. |
-| `validate_datasets()` | Validate files, labels, split overlap, class balance, unreadable images, annotation errors and image/label pairing. |
+| `validate_datasets()` | Validate files, labels, split overlap, class balance, unreadable images, annotation errors, image/label pairing and SHA-256 leakage across splits. |
 | `train_classification_frozen()` | Call `train_frozen` and log the stage. |
 | `fine_tune_classification()` | Call `fine_tune` and log the stage. |
 | `train_detection()` | Call `train` and log the training run. |
@@ -540,6 +546,12 @@ operating guide.
 - `airflow` — extends `runtime`, installs `airflow/requirements.txt` and adds
   the entrypoint that links `airflow/dags` into `AIRFLOW_HOME`.
 
+GPU training uses a separate image, `Dockerfile.train`, based on
+`nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04`. It installs the same lock and
+adds `tensorflow[and-cuda]`. `docker-compose.train.yml` attaches all GPUs and
+bind-mounts `./data` and `./models`, so a cloned repository can train in Docker
+on a cloud VM and push the resulting weights from the host.
+
 Datasets and weights are deliberately **not** copied into the image. They are
 mounted from the host:
 
@@ -553,7 +565,8 @@ mounted from the host:
 
 ### Health checks
 
-- `api`: `GET /health`
+- `api`: `GET /ready` (HTTP 503 when a model file is missing; `GET /health` is
+  the liveness probe and always returns 200)
 - `ui`: `GET /_stcore/health`
 - `mlflow`: `GET /health`
 
@@ -591,7 +604,8 @@ Keep these invariants when changing the project:
 1. **No training logic in the DAG, API or UI.** They call the existing package
    functions.
 2. **The test split stays untouched.** Classification test images and the YOLO
-   `test` split are never used for fitting or model selection.
+   `test` split are never used for fitting or model selection. The classifier is
+   selected on `val_accuracy`; test metrics are logged only for the final report.
 3. **The classifier keeps its preprocessing inside the model.** The data
    pipeline supplies `[0, 255]` pixels; the Keras model rescales to `[-1, 1]`.
 4. **YOLO stays on Ultralytics defaults.** The only explicit project overrides
@@ -603,6 +617,8 @@ Keep these invariants when changing the project:
    datasets into the Docker image.
 8. **The API loads local checkpoints directly.** It does not depend on the
    MLflow registry being online.
+9. **No duplicate image crosses a split boundary.** Every pipeline hashes
+   images by SHA-256; `validate_datasets()` fails if two splits share a hash.
 
 Useful extension points:
 

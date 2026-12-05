@@ -111,7 +111,7 @@ def _error_analysis(
         for class_id in range(len(class_names))
     }
 
-    for image_path, result in zip(image_paths, predictions):
+    for image_path, result in zip(image_paths, predictions, strict=True):
         height, width = result.orig_shape
         label_path = label_dir / f"{image_path.stem}.txt"
         ground_truth = []
@@ -135,6 +135,7 @@ def _error_analysis(
             for xyxy, class_id in zip(
                 result.boxes.xyxy.cpu().numpy(),
                 result.boxes.cls.cpu().numpy().astype(int),
+                strict=True,
             ):
                 predicted.append((int(class_id), xyxy))
 

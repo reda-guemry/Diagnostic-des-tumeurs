@@ -111,7 +111,7 @@ def log_stage(
 
 
 def save_comparison(
-    experiment: str, paths: Paths, metric: str = "test_accuracy"
+    experiment: str, paths: Paths, metric: str = "val_accuracy"
 ) -> pd.DataFrame:
     comparison = compare_runs(experiment, metric)
     if not comparison.empty:
@@ -124,14 +124,15 @@ def save_comparison(
 
 
 def register_best(
-    experiment: str, paths: Paths, metric: str = "test_accuracy"
+    experiment: str, paths: Paths, metric: str = "val_accuracy"
 ) -> dict[str, object]:
     info = register_best_run(
         experiment=experiment,
         metric=metric,
         model_name=INCEPTION_REGISTERED_MODEL,
         description=(
-            "Best InceptionV3 run selected by test accuracy. "
+            "Best InceptionV3 run selected by validation accuracy. "
+            "The held-out test split is only used for the final report. "
             "Load with mlflow.pyfunc.load_model('models:/inception-brain-tumor@best')."
         ),
     )

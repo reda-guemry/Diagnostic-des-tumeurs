@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import random
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import cv2
 import matplotlib.patches as patches
@@ -337,7 +338,7 @@ def save_prediction_samples(
     axes = np.atleast_2d(axes)
 
     for row, (image_path, label_path, result) in enumerate(
-        zip(image_paths, label_paths, predictions)
+        zip(image_paths, label_paths, predictions, strict=True)
     ):
         draw_boxes(
             axes[row, 0],
@@ -353,6 +354,7 @@ def save_prediction_samples(
                 result.boxes.xyxy.cpu().numpy(),
                 result.boxes.conf.cpu().numpy(),
                 result.boxes.cls.cpu().numpy().astype(int),
+                strict=True,
             ):
                 detections.append(
                     {

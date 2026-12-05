@@ -52,13 +52,14 @@ class YoloPyfuncModel(mlflow.pyfunc.PythonModel):
         )
 
         rows = []
-        for image, result in zip(images, results):
+        for image, result in zip(images, results, strict=True):
             detections = []
             if result.boxes is not None:
                 for xyxy, confidence, class_id in zip(
                     result.boxes.xyxy.cpu().numpy(),
                     result.boxes.conf.cpu().numpy(),
                     result.boxes.cls.cpu().numpy().astype(int),
+                    strict=True,
                 ):
                     detections.append(
                         {

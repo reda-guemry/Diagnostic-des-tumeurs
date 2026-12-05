@@ -103,6 +103,7 @@ def results_to_records(result: Any) -> list[dict[str, Any]]:
         boxes.xyxy.cpu().numpy(),
         boxes.conf.cpu().numpy(),
         boxes.cls.cpu().numpy().astype(int),
+        strict=True,
     ):
         records.append(
             {

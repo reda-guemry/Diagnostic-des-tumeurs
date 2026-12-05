@@ -1,0 +1,50 @@
+name: Bug report
+description: Something is broken or behaves unexpectedly.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not attach patient data.** Use synthetic or public images only.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the command, endpoint or UI action.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Steps, commit hash and relevant logs (redact paths and tokens).
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Data preparation
+        - InceptionV3 classification
+        - YOLOv8 detection
+        - FastAPI
+        - Streamlit UI
+        - Docker / Compose
+        - Airflow
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python, Docker version and GPU if relevant.

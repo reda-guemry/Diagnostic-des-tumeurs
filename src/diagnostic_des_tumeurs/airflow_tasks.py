@@ -208,6 +208,29 @@ def validate_datasets() -> dict[str, Any]:
                 f"{len(overlap)} files"
             )
 
+    split_digests: dict[str, list[str]] = {}
+    for split in ("train", "val", "test"):
+        entry = splits[split]
+        digests = list(entry.get("sha256", []))
+        if not digests:
+            digests = [
+                _sha256(paths.root / value) for value in entry["paths"]
+            ]
+        if len(digests) != len(entry["paths"]):
+            raise DatasetValidationError(
+                f"Classification split {split!r} has {len(digests)} hashes "
+                f"but {len(entry['paths'])} paths"
+            )
+        split_digests[split] = digests
+
+    for left, right in combinations(split_digests, 2):
+        overlap = set(split_digests[left]) & set(split_digests[right])
+        if overlap:
+            raise DatasetValidationError(
+                f"Classification splits {left!r} and {right!r} share "
+                f"{len(overlap)} identical images (data leakage)"
+            )
+
     balanced_labels = [int(value) for value in balanced.get("labels", [])]
     balanced_counts = Counter(balanced_labels)
     if set(balanced_counts) != set(range(len(classes))):
@@ -269,9 +292,11 @@ def validate_datasets() -> dict[str, Any]:
         )
 
     yolo_images: dict[str, set[str]] = {}
+    image_dirs: dict[str, Path] = {}
     for split in YOLO_TARGET_SPLITS:
         image_dir = paths.yolo_dataset_dir / "images" / split
         label_dir = paths.yolo_dataset_dir / "labels" / split
+        image_dirs[split] = image_dir
         if not image_dir.is_dir() or not label_dir.is_dir():
             raise DatasetValidationError(
                 f"YOLO directory missing for split {split!r}"
@@ -294,17 +319,41 @@ def validate_datasets() -> dict[str, Any]:
                 f"YOLO splits {left!r} and {right!r} share {len(overlap)} stems"
             )
 
-    expected_total = sum(
-        1
+    digest_path = paths.yolo_dataset_dir / "split_digests.json"
+    if digest_path.is_file():
+        yolo_digests = load_json(digest_path)["sha256"]
+    else:
+        yolo_digests = {
+            split: [
+                _sha256(path)
+                for path in sorted(image_dirs[split].iterdir())
+                if path.is_file()
+            ]
+            for split in YOLO_TARGET_SPLITS
+        }
+    for left, right in combinations(yolo_digests, 2):
+        overlap = set(yolo_digests[left]) & set(yolo_digests[right])
+        if overlap:
+            raise DatasetValidationError(
+                f"YOLO splits {left!r} and {right!r} share "
+                f"{len(overlap)} identical images (data leakage)"
+            )
+
+    valid_records = [
+        record
         for split in ("Train", "Val")
         for record in manifest.get("splits", {}).get(split, [])
         if record.get("valid")
-    )
+    ]
+    # `prepare_dataset` keeps one copy per image hash, so compare against the
+    # number of unique valid records rather than the raw pair count.
+    digests = [record.get("sha256") for record in valid_records if record.get("sha256")]
+    expected_total = len(set(digests)) if digests else len(valid_records)
     actual_total = sum(len(stems) for stems in yolo_images.values())
     if actual_total != expected_total:
         raise DatasetValidationError(
             f"YOLO dataset has {actual_total} images but the manifest has "
-            f"{expected_total} valid pairs"
+            f"{expected_total} unique valid pairs"
         )
 
     summary = {

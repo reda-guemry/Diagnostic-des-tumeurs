@@ -1,0 +1,46 @@
+# GPU training override. It reuses the runtime image for MLflow and adds a
+# `train` service built from Dockerfile.train with NVIDIA GPUs attached.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.train.yml \
+#     run --rm train btd-inception --epochs 30 --fine-tune-epochs 20
+#
+#   docker compose -f docker-compose.yml -f docker-compose.train.yml \
+#     run --rm train btd-yolo --epochs 30 --imgsz 640 --batch 32
+#
+# Training writes into the host ./data and ./models directories through bind
+# mounts, so the artefacts are visible outside the container and can be pushed
+# with scripts/push_models.sh.
+
+name: diagnostic-des-tumeurs
+
+services:
+  train:
+    build:
+      context: .
+      dockerfile: Dockerfile.train
+      target: train
+    image: diagnostic-des-tumeurs:train-cuda12.8
+    profiles: ["train"]
+    # Device reservations are supported by Compose v2 across recent Ubuntu
+    # packages; `gpus: all` needs a newer Compose release.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    init: true
+    shm_size: "8gb"
+    environment:
+      BTD_PROJECT_ROOT: /app
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      TF_CPP_MIN_LOG_LEVEL: "2"
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    depends_on:
+      mlflow:
+        condition: service_healthy

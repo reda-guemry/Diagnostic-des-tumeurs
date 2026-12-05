@@ -66,7 +66,9 @@ def build_balanced_manifest(
     balanced_labels: list[int] = []
     for class_id in range(len(splits["classes"])):
         class_paths = [
-            path for path, label in zip(train_paths, train_labels) if label == class_id
+            path
+            for path, label in zip(train_paths, train_labels, strict=True)
+            if label == class_id
         ]
         balanced_paths.extend(class_paths)
         balanced_labels.extend([class_id] * len(class_paths))

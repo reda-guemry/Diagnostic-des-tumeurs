@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import random
 from collections import Counter
 from dataclasses import dataclass, field
@@ -171,6 +172,49 @@ def _plot_samples(
     plt.close(fig)
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _deduplicate_images(
+    frame: pd.DataFrame,
+) -> tuple[list[int], list[dict[str, Any]], set[int]]:
+    """Keep one copy per image hash and drop groups whose labels disagree."""
+    keep_ids: list[int] = []
+    duplicates: list[dict[str, Any]] = []
+    duplicate_ids: set[int] = set()
+    for digest, group in frame.groupby("sha256", sort=False):
+        labels = sorted(int(value) for value in group["label"].unique())
+        if len(labels) > 1:
+            for index, row in group.iterrows():
+                duplicate_ids.add(int(index))
+                duplicates.append(
+                    {
+                        "path": row["absolute_path"],
+                        "sha256": digest,
+                        "reason": "conflicting_labels",
+                        "labels": labels,
+                    }
+                )
+            continue
+        keep_ids.append(int(group.index[0]))
+        for index, row in group.iloc[1:].iterrows():
+            duplicate_ids.add(int(index))
+            duplicates.append(
+                {
+                    "path": row["absolute_path"],
+                    "sha256": digest,
+                    "reason": "duplicate",
+                    "labels": labels,
+                }
+            )
+    return keep_ids, duplicates, duplicate_ids
+
+
 def build_splits(
     paths: Paths,
     seed: int = 42,
@@ -196,23 +240,41 @@ def build_splits(
     absolute_df["file_size_kb"] = absolute_df["absolute_path"].map(
         lambda value: Path(value).stat().st_size / 1024
     )
+    absolute_df["sha256"] = absolute_df["absolute_path"].map(
+        lambda value: _sha256(Path(value))
+    )
 
     inspected = pd.DataFrame(
         [_inspect_image(value) for value in absolute_df["absolute_path"]]
     ).rename(columns={"path": "absolute_path"})
     absolute_df = absolute_df.merge(inspected, on="absolute_path", how="left")
+
+    # Exact duplicates must never end up in different splits: keep one copy and
+    # drop groups whose identical pixels carry conflicting labels.
+    keep_ids, duplicates, duplicate_ids = _deduplicate_images(absolute_df)
+    absolute_df["is_duplicate"] = absolute_df.index.isin(duplicate_ids)
+    split_df = absolute_df.loc[keep_ids]
+    sha_by_path = dict(
+        zip(absolute_df["absolute_path"], absolute_df["sha256"], strict=True)
+    )
+
     metadata = absolute_df[
         [
             "absolute_path",
             "label",
             "class_name",
             "file_size_kb",
+            "sha256",
+            "is_duplicate",
             "readable",
             "width",
             "height",
             "channels",
         ]
     ].rename(columns={"absolute_path": "path"})
+    metadata["path"] = metadata["path"].map(
+        lambda value: relative_path(value, paths.root)
+    )
     metadata.attrs["root"] = str(paths.root)
 
     class_counts = metadata["class_name"].value_counts().reindex(classes)
@@ -232,12 +294,14 @@ def build_splits(
         paths.root,
     )
 
+    split_paths = [Path(value) for value in split_df["absolute_path"]]
+    split_labels = [int(value) for value in split_df["label"]]
     train_paths, remaining_paths, train_labels, remaining_labels = train_test_split(
-        data_paths,
-        data_labels,
+        split_paths,
+        split_labels,
         test_size=0.30,
         random_state=seed,
-        stratify=data_labels,
+        stratify=split_labels,
     )
     val_paths, test_paths, val_labels, test_labels = train_test_split(
         remaining_paths,
@@ -253,21 +317,41 @@ def build_splits(
         "id_to_class": {str(key): value for key, value in id_to_class.items()},
         "img_size": list(image_size),
         "seed": seed,
+        "duplicates": {
+            "total_images": len(absolute_df),
+            "unique_images": len(keep_ids),
+            "removed": len(duplicates),
+        },
         "train": {
             "paths": [relative_path(path, paths.root) for path in train_paths],
             "labels": [int(label) for label in train_labels],
+            "sha256": [sha_by_path[str(path)] for path in train_paths],
         },
         "val": {
             "paths": [relative_path(path, paths.root) for path in val_paths],
             "labels": [int(label) for label in val_labels],
+            "sha256": [sha_by_path[str(path)] for path in val_paths],
         },
         "test": {
             "paths": [relative_path(path, paths.root) for path in test_paths],
             "labels": [int(label) for label in test_labels],
+            "sha256": [sha_by_path[str(path)] for path in test_paths],
         },
     }
 
     save_json(paths.splits_path, splits)
+    save_json(
+        paths.processed_dir / "duplicates_report.json",
+        {
+            "total_images": len(absolute_df),
+            "unique_images": len(keep_ids),
+            "removed": len(duplicates),
+            "duplicates": [
+                {**item, "path": relative_path(item["path"], paths.root)}
+                for item in duplicates
+            ],
+        },
+    )
     metadata.to_csv(paths.image_metadata_path, index=False)
 
     return ClassificationData(

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 import mlflow
 import pandas as pd
@@ -39,11 +40,15 @@ def configure_experiment(
 
     client = MlflowClient()
     if client.get_experiment_by_name(experiment) is None:
-        paths.mlflow_artifacts.mkdir(parents=True, exist_ok=True)
-        client.create_experiment(
-            experiment,
-            artifact_location=paths.mlflow_artifacts.resolve().as_uri(),
-        )
+        if uri.startswith(("http://", "https://")):
+            # Let the tracking server place artifacts under its own root.
+            client.create_experiment(experiment)
+        else:
+            paths.mlflow_artifacts.mkdir(parents=True, exist_ok=True)
+            client.create_experiment(
+                experiment,
+                artifact_location=paths.mlflow_artifacts.resolve().as_uri(),
+            )
     mlflow.set_experiment(experiment)
     return uri
 

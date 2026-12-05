@@ -53,7 +53,7 @@ class Paths:
     mlflow_artifacts: Path
 
     @classmethod
-    def from_root(cls, root: str | Path | None = None) -> "Paths":
+    def from_root(cls, root: str | Path | None = None) -> Paths:
         root_path = Path(root).expanduser() if root is not None else Path.cwd()
         root_path = root_path.resolve()
         if root_path.name == "notebooks":

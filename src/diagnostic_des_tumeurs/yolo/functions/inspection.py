@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import cv2
-import numpy as np
 import pandas as pd
 
 from diagnostic_des_tumeurs.config.hyperparameters import (
@@ -64,6 +64,14 @@ class ManifestReport:
                 key: value.as_posix() for key, value in self.figure_paths.items()
             },
         }
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _collect_archive(
@@ -169,8 +177,11 @@ def build_manifest(paths: Paths, seed: int = 42) -> ManifestReport:
             boxes, errors = parse_yolo_label(
                 paths.root / record["label"], num_classes=len(YOLO_CLASS_NAMES)
             )
+            record["sha256"] = _sha256(paths.root / record["image"])
             record["boxes"] = boxes
             record["label_classes"] = label_classes(boxes)
+            # Folder names are provenance only: YOLO learns from the boxes, and
+            # multi-class boxes are valid. `consistent` is reported, not enforced.
             record["consistent"] = set(record["label_classes"]) <= {
                 record["folder_class"]
             }
@@ -302,6 +313,7 @@ def build_manifest(paths: Paths, seed: int = 42) -> ManifestReport:
                     "folder": record["folder"],
                     "folder_class": int(record["folder_class"]),
                     "stem": record["stem"],
+                    "sha256": record["sha256"],
                     "boxes": [
                         [int(class_id), float(x), float(y), float(width), float(height)]
                         for class_id, x, y, width, height in record["boxes"]

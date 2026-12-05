@@ -37,6 +37,26 @@ diagnostic-des-tumeurs = "diagnostic_des_tumeurs:main"
 btd-inception = "diagnostic_des_tumeurs.inception.main:main"
 btd-yolo = "diagnostic_des_tumeurs.yolo.main:main"
 
+[dependency-groups]
+dev = [
+    "httpx>=0.28",
+    "pytest>=8.3",
+    "ruff>=0.9",
+]
+
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+extend-exclude = [".venv", "data", "models", "mlflow-data", "notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

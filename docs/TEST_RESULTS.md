@@ -1,9 +1,17 @@
-# Held-out test-set results
+# Held-out test-set results (historical baseline)
+
+> **Read this first.** These numbers were measured on **2026-11-05**, before the
+> duplicate/leakage fix. The splits have since been regenerated with SHA-256
+> deduplication, so the current test sets are smaller (1,009 classification
+> images and 142 YOLO images per split). The figures below are kept only as a
+> historical baseline and **must not be compared directly** with new runs. Retrain
+> with the current pipeline and replace this document with the new measured
+> results.
 
 These are the measured results of the model artifacts present in the repository
-at the time of the last evaluation (**2026-11-05**). The test splits are the ones
-produced by the project itself and are never used for training or model
-selection.
+at the time of the last evaluation (**2026-11-05**). The old pipeline selected
+runs by `test_accuracy`; the current code selects by `val_accuracy` and uses the
+test split only for the final report.
 
 > **Scope.** This is a research/engineering benchmark, not a clinical
 > validation. The figures below must not be used as medical evidence.
@@ -13,8 +21,9 @@ selection.
 | Item | Classification | Detection |
 | --- | --- | --- |
 | Artifact | `models/inceptionv3_transfer.keras` | `models/yolo/brain_tumor_yolov8n.pt` |
-| Test manifest | `data/processed/splits.json` (`test`) | `data/yolo/data.yaml` (`test`) |
-| Test size | 1,054 images | 255 images / 272 annotated boxes |
+| Test manifest | old pre-fix `splits.json` (`test`) | old pre-fix `data/yolo` (`test`) |
+| Test size (historical) | 1,054 images | 255 images / 272 annotated boxes |
+| Test size (current splits) | 1,009 images | 142 images (deduplicated) |
 | Input size | 224 × 224 RGB | 640 × 640 |
 | Classes | glioma, meningioma, notumor, pituitary | Glioma, Meningioma, No Tumor, Pituitary |
 | Device | CPU | CPU |
@@ -120,3 +129,8 @@ The classification evaluation used 1,054 images. The detection evaluation used
 255 images and 272 ground-truth boxes from `data/yolo/data.yaml`. Both were run
 on CPU; the YOLO checkpoint itself records a 30-epoch, 640 px, batch-32 training
 run on GPU 0.
+
+After the leakage fix, re-run both evaluations on the regenerated splits. The
+classification split is now 4,708 / 1,009 / 1,009 images and the YOLO split is
+3,627 / 142 / 142 images. `validate_datasets()` fails if any SHA-256 appears in
+more than one split.

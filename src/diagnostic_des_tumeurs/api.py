@@ -12,6 +12,7 @@ from typing import Annotated, Any
 
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from diagnostic_des_tumeurs.config.hyperparameters import InceptionConfig
@@ -126,17 +127,28 @@ def root() -> dict[str, str]:
 
 
 @app.get("/health")
-def health() -> dict[str, Any]:
+def health() -> dict[str, str]:
+    """Liveness probe: the process is running."""
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready() -> JSONResponse:
+    """Readiness probe: both model files are available."""
     paths = _paths()
     classifier = _find_classifier(paths)
     detector = _find_detector(paths)
-    return {
-        "status": "ok" if classifier and detector else "degraded",
+    payload = {
+        "status": "ready" if classifier and detector else "degraded",
         "models": {
             "classification": classifier.name if classifier else None,
             "detection": detector.name if detector else None,
         },
     }
+    return JSONResponse(
+        status_code=200 if classifier and detector else 503,
+        content=payload,
+    )
 
 
 @app.post("/classify")
@@ -174,7 +186,7 @@ def classify(file: Annotated[UploadFile, File()]) -> dict[str, Any]:
 
     scores = [
         {"class_name": name, "score": float(score)}
-        for name, score in zip(names, probabilities)
+        for name, score in zip(names, probabilities, strict=True)
     ]
     best_index = int(np.argmax(probabilities))
     return {
@@ -215,6 +227,7 @@ def detect(
             result.boxes.xyxy.cpu().numpy(),
             result.boxes.conf.cpu().numpy(),
             result.boxes.cls.cpu().numpy().astype(int),
+            strict=True,
         ):
             detections.append(
                 {
