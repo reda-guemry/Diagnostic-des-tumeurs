@@ -29,21 +29,21 @@ ssh-keygen -t ed25519 -C "btd-cloud-$(hostname)" -f ~/.ssh/id_ed25519 -N ""
 cat ~/.ssh/id_ed25519.pub
 ```
 
-Open <https://github.com/reda-guemry/Diagnostic-des-tumeurs-/settings/keys>, add
+Open <https://github.com/reda-guemry/Diagnostic-des-tumeurs/settings/keys>, add
 the public key as a **Deploy key** and tick **Allow write access**. Then:
 
 ```bash
-git clone git@github.com:reda-guemry/Diagnostic-des-tumeurs-.git
-cd Diagnostic-des-tumeurs-
+git clone git@github.com:reda-guemry/Diagnostic-des-tumeurs.git
+cd Diagnostic-des-tumeurs
 ```
 
 If deploy keys are disabled by the organisation, use a fine-grained personal
 access token (PAT) with *Contents: Read and write* instead:
 
 ```bash
-git clone https://github.com/reda-guemry/Diagnostic-des-tumeurs-.git
-cd Diagnostic-des-tumeurs-
-git remote set-url origin "https://<TOKEN>@github.com/reda-guemry/Diagnostic-des-tumeurs-.git"
+git clone https://github.com/reda-guemry/Diagnostic-des-tumeurs.git
+cd Diagnostic-des-tumeurs
+git remote set-url origin "https://<TOKEN>@github.com/reda-guemry/Diagnostic-des-tumeurs.git"
 ```
 
 Never put the token in a tracked file or in shell history on a shared machine.

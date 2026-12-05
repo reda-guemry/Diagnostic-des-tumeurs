@@ -8,7 +8,7 @@ Only the current `main` branch is supported.
 
 Do not open a public issue. Use GitHub's private vulnerability reporting:
 
-<https://github.com/reda-guemry/Diagnostic-des-tumeurs-/security/advisories/new>
+<https://github.com/reda-guemry/Diagnostic-des-tumeurs/security/advisories/new>
 
 Include the affected commit, a minimal reproduction and the impact. Do not
 include patient data, credentials or tokens in the report.

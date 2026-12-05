@@ -11,7 +11,7 @@ The project provides a CLI, a FastAPI inference API, a Streamlit interface, an
 Airflow DAG and a Docker Compose stack that keeps the web, tracking and
 orchestration services separated.
 
-[![CI](https://github.com/reda-guemry/Diagnostic-des-tumeurs-/actions/workflows/ci.yml/badge.svg)](https://github.com/reda-guemry/Diagnostic-des-tumeurs-/actions/workflows/ci.yml)
+[![CI](https://github.com/reda-guemry/Diagnostic-des-tumeurs/actions/workflows/ci.yml/badge.svg)](https://github.com/reda-guemry/Diagnostic-des-tumeurs/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 [![Docker](https://img.shields.io/badge/docker-compose-blue.svg)](https://docs.docker.com/compose/)
 
@@ -134,7 +134,7 @@ bash scripts/push_models.sh "Add cloud-trained weights"
 
 `scripts/cloud_setup.sh` creates an SSH deploy key and prints it. Add it to
 GitHub with **write access** at
-`https://github.com/reda-guemry/Diagnostic-des-tumeurs-/settings/keys`.
+`https://github.com/reda-guemry/Diagnostic-des-tumeurs/settings/keys`.
 If deploy keys are disabled, the script also documents the fine-grained PAT
 alternative. No personal SSH key needs to be copied to the VM.
 
